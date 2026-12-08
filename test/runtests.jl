@@ -1,3 +1,4 @@
+using ExtendableFEM: id, grad
 using ExtendableASGFEM
 using LinearAlgebra
 using DoubleFloats
@@ -8,6 +9,30 @@ using SciMLOperators: FunctionOperator
 using Test
 
 include("../scripts/poisson_simple.jl")
+include("../scripts/stokes_simple.jl")
+
+function analytical_solution_for_stokes_example()
+    # u = [0, (1 / 2) * (1 - x1^2)]
+    # ∇u = [0 0; -x1 0]
+    # ∇u_reshaped = [0, 0, -x1, 0]
+    # p = -x2 - 0.2 * x2 * y1
+    u!(result, qpinfo, _sample_pointer) = (result[1] = 0; result[2] = 0.5 * (1 - qpinfo.x[1]^2))
+    ∇u_reshaped!(result, qpinfo, _sample_pointer) = (result .= 0; result[3] = -qpinfo.x[1])
+    p!(result, qpinfo, sample_pointer) = (result[1] = -qpinfo.x[2] - 0.2 * qpinfo.x[2] * sample_pointer[1])
+
+    return u!, ∇u_reshaped!, p!
+end
+
+function create_analytic_closure(exact_func!::Function, oa_args, ids)
+    return function (::Type{<:StokesProblemPrimal}, C::AbstractStochasticCoefficient, sample_pointer; kwargs...)
+        function exact_func_kernel!(result, input, qpinfo)
+            exact_func!(result, qpinfo, sample_pointer)
+            result[1] = sum((result - input) .^ 2)
+            return nothing
+        end
+        return exact_func_kernel!, oa_args, ids
+    end
+end
 
 function main()
 
@@ -273,6 +298,41 @@ function main()
         @test active_bnd == [3]
         @test isempty(active_int)
         @test isempty(inactive_bnd2)
+    end
+
+    @testset "Stokes problem with analytical solution" begin
+        tol = 1.0e-12
+        error_u_closure, error_∇u_closure, error_p_closure = map(
+            create_analytic_closure,
+            analytical_solution_for_stokes_example(),
+            ([id(1)], [grad(1)], [id(1)]),
+            ([(2, 1)], [(2, 1)], [(2, 2)])
+        )
+        metrics_configuration = [
+            MetricConfiguration("L2stress", error_∇u_closure, 4),
+            MetricConfiguration("L2u", error_u_closure, 2),
+            MetricConfiguration("L2p", error_p_closure, 1),
+        ]
+        nsamples = 50
+        initial_modes = [[0], [1]]
+        C = StokesSimple.coefficient_for_problem(; constants = [1.0, 0.2])
+        Msamples = maxm(C)
+        tensor_basis, _ = StokesSimple.make_stochastic_basis(initial_modes)
+        M = maxlength_multiindices(tensor_basis)
+        ## generate samples
+        Samples, weights = sample_distribution(
+            tensor_basis, nsamples;
+            M = Msamples, Mweights = Msamples
+        )
+        metrics = setup_metrics(StokesProblemPrimal, metrics_configuration, C, Samples; order = 2)
+
+        SolutionSGFEM = StokesSimple.main(; nrefs = 3)
+        _, _, _, l2stress_uni, l2u_uni, l2p_uni = apply_error_integrators_from_metrics!(
+            SolutionSGFEM, nothing, metrics, Samples, weights, M, Msamples;
+            dimensionwise_error = false
+        )
+
+        @test all([l2stress_uni[end], l2u_uni[end], l2p_uni[end]] .< tol)
     end
 
     return

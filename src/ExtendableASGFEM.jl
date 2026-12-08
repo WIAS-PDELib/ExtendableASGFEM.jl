@@ -4,16 +4,16 @@ using Distributed: Distributed
 using Distributions: Distributions, Normal, Uniform, dim, pdf
 using DocStringExtensions: DocStringExtensions, TYPEDEF, TYPEDSIGNATURES
 using ExtendableFEM: ExtendableFEM, BilinearOperator, FaceInterpolator,
-    HomogeneousBoundaryData, ItemIntegrator, ItemIntegratorDG,
-    L2NormIntegrator, LinearOperator, ProblemDescription,
-    Unknown, assemble!, assign_operator!, assign_unknown!,
+    HomogeneousBoundaryData, ItemIntegrator, ItemIntegratorDG, InterpolateBoundaryData,
+    L2NormIntegrator, LinearOperator, ProblemDescription, ZeroMeanValueRestriction,
+    Unknown, assemble!, assign_operator!, assign_restriction!, assign_unknown!,
     div, grad, id, jump, plot
 using ExtendableFEMBase: ExtendableFEMBase, BFaceDofs, CellDofs, Divergence,
     FEEvaluator, FEMatrix, FESpace, FEVector,
     FEVectorBlock, Gradient, H1P1, H1Pk, HDIVRTk,
     Laplacian, QuadratureRule, _addnz, addblock!,
     addblock_matmul!, eval_febe!, fill!, get_ndofs,
-    get_polynomialorder, unicode_scalarplot,
+    get_polynomialorder, unicode_scalarplot, ON_BFACES,
     update_basis!
 using ExtendableGrids: ExtendableGrids, Adjacency, BFaceFaces, CellFaces,
     CellNodes, CellVolumes, Coordinates, ExtendableGrid,
@@ -72,6 +72,7 @@ export set_sample!
 include("coefficients/coefficients.jl")
 export AbstractStochasticCoefficient
 export StochasticCoefficientCosinus, SingleStochasticCoefficient
+export StochasticCoefficientConstants
 export get_am!, get_gradam!
 export get_a!, get_expa!
 export get_am_x, get_gradam_x_sigma, get_gradam_x_u
@@ -87,10 +88,14 @@ export deterministic_problem, deterministic_problem2
 export LogTransformedPoissonProblemPrimal
 export LogTransformedPoissonProblemDual
 export PoissonProblemPrimal
+export StokesProblemPrimal
 
 include("sampling_error.jl")
+export setup_metrics
 export calculate_sampling_error
-export MetricConfiguration, u_with_stress_metric_configuration, energy_metric_configuration
+export apply_error_integrators_from_metrics!
+export MetricConfiguration
+export u_with_stress_metric_configuration, pressure_error_configuration, energy_metric_configuration
 
 include("estimate.jl")
 export estimate
