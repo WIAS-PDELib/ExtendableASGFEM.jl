@@ -72,7 +72,7 @@ export set_sample!
 include("coefficients/coefficients.jl")
 export AbstractStochasticCoefficient
 export StochasticCoefficientCosinus, SingleStochasticCoefficient
-export StochasticCoefficientConstants
+export StochasticCoefficientConstant
 export get_am!, get_gradam!
 export get_a!, get_expa!
 export get_am_x, get_gradam_x_sigma, get_gradam_x_u

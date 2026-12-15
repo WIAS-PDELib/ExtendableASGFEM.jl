@@ -30,7 +30,7 @@ using UnicodePlots
 using Term
 
 function coefficient_for_problem(; constants)
-    return StochasticCoefficientConstants(; constants)
+    return StochasticCoefficientConstant(; constants)
 end
 
 function make_grid(domain::String, nrefs; shift = [0, 0], scale = [1, 1])

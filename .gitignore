@@ -1,6 +1,7 @@
 # Folders
 .CondaPkg
 data
+docs/build
 plots
 
 # Files

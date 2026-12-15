@@ -30,3 +30,14 @@ Modules = [ExtendableASGFEM]
 Pages = ["coefficients/cosinus.jl"]
 Order   = [:type, :function]
 ```
+
+## StochasticCoefficientConstant
+
+An example of a particular KLE with constant coefficients
+is given by the following subtype.
+
+```@autodocs
+Modules = [ExtendableASGFEM]
+Pages = ["coefficients/constant.jl"]
+Order   = [:type, :function]
+```

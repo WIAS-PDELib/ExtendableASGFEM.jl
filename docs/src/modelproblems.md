@@ -7,6 +7,7 @@ dispatched via the following types.
 Modules = [ExtendableASGFEM]
 Pages = ["modelproblems/poisson_primal.jl",
          "modelproblems/logpoisson_primal.jl",
-         "modelproblems/logpoisson_dual.jl"]
+         "modelproblems/logpoisson_dual.jl",
+         "modelproblems/stokes_primal.jl"]
 Order   = [:type, :function]
 ```

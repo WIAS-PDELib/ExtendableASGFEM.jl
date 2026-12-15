@@ -43,7 +43,7 @@ function deterministic_problem(
     assign_operator!(PD, BilinearOperator(stokes_kernel!, [grad(u), id(p)]; bonus_quadorder = bonus_quadorder_a))
     assign_restriction!(PD, ZeroMeanValueRestriction(p)) # Ensure that the compatibility condition is satisfied
 
-    if boundary_data! !== nothing
+    if rhs !== nothing
         assign_operator!(PD, LinearOperator(rhs, [id(u)]; bonus_quadorder = bonus_quadorder_f))
     end
 

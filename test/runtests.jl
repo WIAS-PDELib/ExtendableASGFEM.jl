@@ -301,7 +301,8 @@ function main()
     end
 
     @testset "Stokes problem with analytical solution" begin
-        tol = 1.0e-12
+        ## arrange
+        tol = 1.0e-14
         error_u_closure, error_∇u_closure, error_p_closure = map(
             create_analytic_closure,
             analytical_solution_for_stokes_example(),
@@ -319,19 +320,18 @@ function main()
         Msamples = maxm(C)
         tensor_basis, _ = StokesSimple.make_stochastic_basis(initial_modes)
         M = maxlength_multiindices(tensor_basis)
-        ## generate samples
         Samples, weights = sample_distribution(
             tensor_basis, nsamples;
             M = Msamples, Mweights = Msamples
         )
         metrics = setup_metrics(StokesProblemPrimal, metrics_configuration, C, Samples; order = 2)
-
-        SolutionSGFEM = StokesSimple.main(; nrefs = 3)
+        ## act
+        SolutionSGFEM = StokesSimple.main(; nrefs = 1, calculate_error = false) # Disable MC calculation and compare instead to the analytical solution
         _, _, _, l2stress_uni, l2u_uni, l2p_uni = apply_error_integrators_from_metrics!(
             SolutionSGFEM, nothing, metrics, Samples, weights, M, Msamples;
             dimensionwise_error = false
         )
-
+        ## assert
         @test all([l2stress_uni[end], l2u_uni[end], l2p_uni[end]] .< tol)
     end
 

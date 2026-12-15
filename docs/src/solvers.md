@@ -44,3 +44,13 @@ Modules = [ExtendableASGFEM]
 Pages = ["modelproblems/solvers_logpoisson_primal.jl", "modelproblems/solvers_logpoisson_dual.jl"]
 Order   = [:type, :function]
 ```
+
+## Stokes Primal Solvers
+
+The primal stochastic Poisson problem can be solved both iteratively (matrix-free) and directly (full assembly).
+
+```@autodocs
+Modules = [ExtendableASGFEM]
+Pages = ["modelproblems/solvers_stokes_primal.jl"]
+Order   = [:type, :function]
+```
