@@ -37,7 +37,7 @@ end
 
 ## kernel for L2 error of stress, i.e || grad(u) - grad(u_h) ||
 function data_error_stress(
-        ::Union{Type{<:PoissonProblemPrimal}, Type{<:LogTransformedPoissonProblemPrimal}},
+        ::Union{Type{<:PoissonProblemPrimal}, Type{<:LogTransformedPoissonProblemPrimal}, Type{<:StokesProblemPrimal}},
         C::AbstractStochasticCoefficient, sample_pointer; kwargs...
     )
     return create_squared_l2_dist_closure!(; kwargs...), [grad(1), grad(2)], [(1, 1), (2, 1)]
@@ -52,11 +52,12 @@ end
 
 ## kernel for L2 error || u - u_h ||
 function data_error_u(
-        ::Union{Type{<:PoissonProblemPrimal}, Type{<:LogTransformedPoissonProblemPrimal}},
+        ::Union{Type{<:PoissonProblemPrimal}, Type{<:LogTransformedPoissonProblemPrimal}, Type{<:StokesProblemPrimal}},
         C::AbstractStochasticCoefficient, sample_pointer; kwargs...
     )
     return create_squared_l2_dist_closure!(; kwargs...), [id(1), id(2)], [(1, 1), (2, 1)]
 end
+
 function data_error_u(
         ::Type{<:LogTransformedPoissonProblemDual},
         C::AbstractStochasticCoefficient, sample_pointer; kwargs...
@@ -88,13 +89,24 @@ function data_energy_stress(
     return create_weighted_squared_l2_dist_closure!(get_expa!(C; factor = -1), sample_pointer; kwargs...), [id(1), id(2)], [(1, 1), (2, 1)]
 end
 
+function data_error_p(
+        ::Type{<:StokesProblemPrimal},
+        C::AbstractStochasticCoefficient, sample_pointer; kwargs...
+    )
+    return create_squared_l2_dist_closure!(; kwargs...), [id(1), id(2)], [(1, 2), (2, 2)]
+end
+
 u_with_stress_metric_configuration::Vector{MetricConfiguration} = [
-    MetricConfiguration("L2stress", data_error_stress, 2, nothing),
-    MetricConfiguration("L2u", data_error_u, 1, nothing),
+    MetricConfiguration("L2stress", data_error_stress, 4),
+    MetricConfiguration("L2u", data_error_u, 2),
 ]
 
 energy_metric_configuration::Vector{MetricConfiguration} = [
-    MetricConfiguration("energyStress", data_energy_stress, 1, nothing),
+    MetricConfiguration("energyStress", data_energy_stress, 4),
+]
+
+pressure_error_configuration = [
+    MetricConfiguration("L2p", data_error_p, 1),
 ]
 
 FES4sampling(::Type{PoissonProblemPrimal}, dim, xgrid, order) = [FESpace{H1Pk{1, dim, order}}(xgrid)]
@@ -102,6 +114,10 @@ FES4sampling(::Type{LogTransformedPoissonProblemPrimal}, dim, xgrid, order) = [F
 FES4sampling(::Type{LogTransformedPoissonProblemDual}, dim, xgrid, order) = [
     FESpace{HDIVRTk{dim, order}}(xgrid), FESpace{H1Pk{1, dim, order}}(xgrid; broken = true),
 ]
+FES4sampling(::Type{StokesProblemPrimal}, dim, xgrid, order) =
+    dim != 2 ?
+    error("Only the two-dimensional Stokes problem is supported") :
+    [FESpace{H1Pk{2, 2, order}}(xgrid), FESpace{H1Pk{1, 1, order - 1}}(xgrid)]
 
 function setup_metrics(
         problem,
@@ -131,9 +147,7 @@ function setup_metrics(
             Metric(
                 configuration.name,
                 ids,
-                ItemIntegrator(
-                    kernel_closure!, input; resultdim, quadorder = 2 * order + 1
-                ),
+                ItemIntegrator(kernel_closure!, input; resultdim, quadorder = 2 * order + 1),
                 Vector{FEVectorBlock}(undef, 2),
                 configuration.resultrow,
                 current_sample,
@@ -150,6 +164,7 @@ function sample_reference_solution(
         Samples,
         C::AbstractStochasticCoefficient;
         rhs = nothing,
+        (boundary_data!) = nothing,
         bonus_quadorder_a = 2,
         bonus_quadorder_f = 0,
         nsamples = 100,
@@ -171,6 +186,7 @@ function sample_reference_solution(
             C,
             Samples[:, s];
             rhs = rhs,
+            boundary_data! = boundary_data!,
             bonus_quadorder_a = bonus_quadorder_a,
             bonus_quadorder_f = bonus_quadorder_f,
         )
@@ -304,6 +320,7 @@ function calculate_sampling_error(
         bonus_quadorder_f = 0,
         order = 2,
         rhs = nothing,
+        (boundary_data!) = nothing,
         dim = size(SolutionSGFEM.FES_space[1].xgrid[Coordinates], 1),
         Msamples = maxm(C),
         parallel_sampling = true,
@@ -324,7 +341,7 @@ function calculate_sampling_error(
     FES4Sampling = FES4sampling(problem, dim, xgrid, order)
     sol_det = sample_reference_solution(
         problem, FES4Sampling, Samples, C;
-        rhs, bonus_quadorder_a, bonus_quadorder_f, nsamples, debug, parallel_sampling, verbose
+        rhs, boundary_data!, bonus_quadorder_a, bonus_quadorder_f, nsamples, debug, parallel_sampling, verbose
     )
 
     ## create closure functions for each specified metric
